@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Экзопланеты: Модель Предсказания (AJAX)</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background-color: #f4f4f9; color: #333; }
+        .container { max-width: 800px; margin: auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.1); }
+        h1 { color: #0056b3; text-align: center; }
+        .form-group { margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .form-group label { flex: 1; margin-right: 15px; font-weight: bold; }
+        .form-group input { flex: 2; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        #predictButton { background-color: #28a745; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 1.1em; }
+        #predictButton:hover { background-color: #218838; }
+        .result { margin-top: 25px; padding: 15px; border-radius: 4px; text-align: center; font-size: 1.2em; border: 2px solid #0056b3; display: none; }
+        .result strong { display: block; margin-top: 10px; font-size: 1.5em; color: #d9534f; }
+        .loading { display: none; text-align: center; margin-top: 15px; color: #0056b3; }
+        .error { color: #cc0000; font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌌 Экзопланеты: Модель Предсказания (AJAX)</h1>
+        
+        <form id="predictionForm">
+            <div class="form-group"><label for="koi_period">Орбит. период (koi_period)</label><input type="text" id="koi_period" name="koi_period" placeholder="30.5" value="30.5"></div>
+            <div class="form-group"><label for="koi_time0bk">Время транзита (koi_time0bk)</label><input type="text" id="koi_time0bk" name="koi_time0bk" placeholder="2455001.0" value="2455001.0"></div>
+            <div class="form-group"><label for="koi_depth">Глубина транзита (koi_depth)</label><input type="text" id="koi_depth" name="koi_depth" placeholder="1200.0" value="1200.0"></div>
+            <div class="form-group"><label for="koi_duration">Длительность транзита (koi_duration)</label><input type="text" id="koi_duration" name="koi_duration" placeholder="4.1" value="4.1"></div>
+            <div class="form-group"><label for="koi_prad">Радиус планеты (koi_prad)</label><input type="text" id="koi_prad" name="koi_prad" placeholder="1.5" value="1.5"></div>
+            <div class="form-group"><label for="koi_teq">Температура (koi_teq)</label><input type="text" id="koi_teq" name="koi_teq" placeholder="450" value="450"></div>
+            <div class="form-group"><label for="koi_steff">Темп. звезды (koi_steff)</label><input type="text" id="koi_steff" name="koi_steff" placeholder="5800" value="5800"></div>
+            <div class="form-group"><label for="koi_slogg">Лог. ускорения (koi_slogg)</label><input type="text" id="koi_slogg" name="koi_slogg" placeholder="4.4" value="4.4"></div>
+            <div class="form-group"><label for="koi_srad">Радиус звезды (koi_srad)</label><input type="text" id="koi_srad" name="koi_srad" placeholder="1.0" value="1.0"></div>
+            <div class="form-group"><label for="koi_score">Оценка Kepler (koi_score)</label><input type="text" id="koi_score" name="koi_score" placeholder="1.0" value="1.0"></div>
+            <div class="form-group"><label for="koi_impact">Параметр удара (koi_impact)</label><input type="text" id="koi_impact" name="koi_impact" placeholder="0.2" value="0.2"></div>
+            <div class="form-group"><label for="koi_model_snr">SNR модели (koi_model_snr)</label><input type="text" id="koi_model_snr" name="koi_model_snr" placeholder="50.0" value="50.0"></div>
+            <div class="form-group"><label for="koi_fpflag_nt">Флаг NT (koi_fpflag_nt)</label><input type="text" id="koi_fpflag_nt" name="koi_fpflag_nt" placeholder="0" value="0"></div>
+            <div class="form-group"><label for="koi_fpflag_ss">Флаг SS (koi_fpflag_ss)</label><input type="text" id="koi_fpflag_ss" name="koi_fpflag_ss" placeholder="0" value="0"></div>
+            <div class="form-group"><label for="koi_fpflag_co">Флаг CO (koi_fpflag_co)</label><input type="text" id="koi_fpflag_co" name="koi_fpflag_co" placeholder="0" value="0"></div>
+            <div class="form-group"><label for="koi_fpflag_ec">Флаг EC (koi_fpflag_ec)</label><input type="text" id="koi_fpflag_ec" name="koi_fpflag_ec" placeholder="0" value="0"></div>
+            
+            <button type="submit" id="predictButton">Получить Предсказание</button>
+        </form>
+
+        <div class="loading" id="loading">...Выполнение предсказания...</div>
+
+        <div class="result" id="predictionResult">
+            <h3>Результат Модели:</h3>
+            <p>Статус: <strong id="predStatus"></strong></p>
+            <p>Вероятность подтверждения (P=1): <strong id="predProb"></strong></p>
+        </div>
+        <div class="error" id="error"></div>
+    </div>
+
+    <script>
+        document.getElementById('predictionForm').addEventListener('submit', function(event) {
+            event.preventDefault(); 
+            
+            const form = event.target;
+            const formData = new FormData(form);
+            const data = {};
+            
+            // Собираем данные формы в JS-объект
+            formData.forEach((value, key) => {
+                // Отправляем как строку, Flask сам разберется с конвертацией в float/NaN
+                data[key] = value; 
+            });
+
+            const resultDiv = document.getElementById('predictionResult');
+            const loadingDiv = document.getElementById('loading');
+            const errorDiv = document.getElementById('error');
+            
+            resultDiv.style.display = 'none';
+            errorDiv.textContent = '';
+            loadingDiv.style.display = 'block';
+
+            // Отправка данных на Flask через Fetch API
+            fetch('/predict', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data),
+            })
+            .then(response => {
+                loadingDiv.style.display = 'none';
+                return response.json().then(json => {
+                    if (!response.ok) {
+                        // Если статус ответа 4xx или 5xx
+                        throw new Error(json.message || json.error || 'Ошибка сети/сервера');
+                    }
+                    return json;
+                });
+            })
+            .then(data => {
+                if (data.status === 'success') {
+                    document.getElementById('predStatus').textContent = data.prediction;
+                    document.getElementById('predProb').textContent = data.probability;
+                    resultDiv.style.display = 'block';
+                } else {
+                    // Обработка логической ошибки, если Flask вернул 200 с 'status: error'
+                    errorDiv.textContent = 'Ошибка: ' + (data.message || 'Неизвестная ошибка.');
+                }
+            })
+            .catch(error => {
+                loadingDiv.style.display = 'none';
+                errorDiv.textContent = 'Ошибка запроса: ' + error.message;
+                console.error('Fetch error:', error);
+            });
+        });
+    </script>
+</body>
+</html>
